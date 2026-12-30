@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ village_name }} — Account</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui-system.css') }}">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 1.25rem; background: linear-gradient(135deg, #e8f5ee 0%, #f4f7f5 100%);
+      color: var(--text);
+    }
+    .auth-card {
+      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.65rem; box-shadow: var(--shadow-md);
+    }
+    .auth-head { text-align: center; margin-bottom: 1.15rem; }
+    .auth-head h1 { font-size: 1.38rem; margin-top: 0.25rem; }
+    .auth-head small {
+      font-weight: 700; color: var(--primary); text-transform: uppercase;
+      letter-spacing: 0.05em; font-size: 0.74rem;
+    }
+
+    .auth-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem;
+      background: #eef2f0; padding: 0.3rem; border-radius: 11px; margin-top: 0.9rem;
+    }
+    .auth-tabs button {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 0.82rem; font-weight: 700; padding: 0.5rem 0.4rem;
+      border-radius: 8px; cursor: pointer; transition: all 0.18s ease;
+    }
+    .auth-tabs button:hover { color: var(--text); }
+    .auth-tabs button.active {
+      background: var(--card); color: var(--primary); box-shadow: var(--shadow-sm);
+    }
+
+    .auth-panel { display: none; animation: fadeSlideUp 0.25s var(--ease); }
+    .auth-panel.active { display: block; }
+
+    .field { margin-top: 0.85rem; }
+    .field label {
+      display: block; font-size: 0.82rem; font-weight: 600;
+      margin-bottom: 0.32rem; color: var(--muted);
+    }
+    .field input {
+      width: 100%; padding: 0.66rem 0.82rem; border: 1px solid var(--border);
+      border-radius: 9px; font-size: 0.92rem; background: #fff; color: var(--text);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .field input:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(27, 107, 74, 0.14);
+    }
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 2.9rem; }
+    .pw-wrap button {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; padding: 0;
+    }
+
+    .row-between {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem;
+    }
+    .token-box {
+      margin-top: 0.85rem; padding: 0.75rem 0.85rem; border-radius: 10px;
+      background: #e6f4ea; border: 1px solid #b7e1c4; font-size: 0.84rem;
+      display: none; word-break: break-word;
+    }
+    .token-box.show { display: block; }
+    .token-code {
+      display: inline-block; margin-top: 0.25rem; padding: 0.2rem 0.5rem;
+      background: #fff; border: 1px dashed var(--primary); border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 700;
+      color: var(--primary); cursor: pointer;
+    }
+    .divider {
+      border: none; border-top: 1px solid var(--border); margin: 1.15rem 0 0.85rem;
+    }
+    .auth-foot {
+      text-align: center; font-size: 0.84rem; color: var(--muted); margin-top: 0.75rem;
+    }
+    .auth-foot button {
+      background: none; border: none; color: var(--primary); font-weight: 700;
+      cursor: pointer; padding: 0 0.15rem; font-size: 0.84rem;
+    }
+    .auth-foot button:hover { text-decoration: underline; }
+    .submit-btn { width: 100%; margin-top: 1.05rem; padding: 0.72rem; }
+  </style>
+</head>
+<body>
+  <div class="auth-card anim-in">
+    <div class="auth-head">
+      <span class="pulse-dot"></span>
+      <small>Village Treasure Portal</small>
+      <h1>{{ village_name }}</h1>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="inline-msg {{ 'error' if category == 'error' else 'success' }}" style="display:block;margin-bottom:0.85rem;">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div id="authAlert" class="inline-msg" role="alert" style="margin-bottom:0.85rem;"></div>
+
+    <!-- 1. SIGN IN PANEL -->
+    <section id="panel-login" class="auth-panel active">
+      <div style="text-align:center;margin-bottom:0.75rem;">
+        <div class="segmented">
+          <input type="radio" id="modeVillager" name="login_hint" value="villager" checked>
+          <label for="modeVillager">Villager</label>
+          <input type="radio" id="modeOfficial" name="login_hint" value="official">
+          <label for="modeOfficial">Clerk / Sarpanch</label>
+        </div>
+      </div>
+
+      <form id="loginForm" method="POST" action="/login" data-no-loader="1">
+        <div class="field">
+          <label for="loginUsername" id="loginUsernameLabel">Username or Email</label>
+          <input id="loginUsername" name="username" type="text" required autocomplete="username" placeholder="Enter your email or username">
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="pw-wrap">
+            <input id="loginPassword" name="password" type="password" required autocomplete="current-password" placeholder="Enter password">
+            <button type="button" class="btn btn-text btn-icon" onclick="togglePw('loginPassword', this)" aria-label="Toggle password">👁</button>
+          </div>
+        </div>
+
+        <div class="row-between">
+          <label class="toggle">
+            <input type="checkbox" name="remember" value="1">
+            <span class="toggle-track"></span>
+            <span>Remember me</span>
+          </label>
+          <button type="button" class="btn btn-text" style="padding:0.2rem 0.35rem;font-size:0.82rem;" onclick="switchAuthTab('forgot')">Forgot password?</button>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" data-loading-text="Signing in...">Sign In</button>
+      </form>
+    </section>
+
+    <!-- 2. SIGN UP PANEL -->
+    <section id="panel-signup" class="auth-panel">
+      <form id="signupForm" method="POST" action="/signup" data-no-loader="1">
+        <div class="field">
+          <label for="signupName">Full Name</label>
+          <input id="signupName" name="full_name" type="text" required autocomplete="name" placeholder="Enter your full name">
+        </div>
+        <div class="field">
+          <label for="signupEmail">Email Address</label>
+          <input id="signupEmail" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="signupPassword">Password (min 4 characters)</label>
+          <div class="pw-wrap">
+            <input id="signupPassword" name="password" type="password" required minlength="4" autocomplete="new-password" placeholder="Create a password">
+            <button type="button" class="btn btn-text btn-icon" onclick="togglePw('signupPassword', this)" aria-label="Toggle password">👁</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" data-loading-text="Creating account...">Create Account</button>
+      </form>
+    </section>
+
+    <!-- 3. FORGOT / RESET PASSWORD PANEL -->
+    <section id="panel-forgot" class="auth-panel">
+      <form id="forgotForm" method="POST" action="/forgot-password" data-no-loader="1">
+        <div class="field">
+          <label for="forgotEmail">Registered Email</label>
+          <input id="forgotEmail" name="email" type="email" required autocomplete="email" placeholder="Enter your registered email">
+        </div>
+        <button type="submit" class="btn btn-secondary submit-btn" data-loading-text="Generating token...">Get Reset Token</button>
+      </form>
+
+      <div id="tokenResult" class="token-box">
+        <div><strong>Reset token generated!</strong> Click to copy:</div>
+        <span id="tokenCode" class="token-code" title="Click to copy token"></span>
+        <div id="tokenExpiry" style="font-size:0.78rem;color:var(--muted);margin-top:0.25rem;"></div>
+      </div>
+
+      <hr class="divider">
+
+      <form id="resetForm" method="POST" action="/reset-password" data-no-loader="1">
+        <div class="field">
+          <label for="resetToken">Reset Token</label>
+          <input id="resetToken" name="token" type="text" required placeholder="Paste reset token">
+        </div>
+        <div class="field">
+          <label for="resetNewPassword">New Password (min 4 characters)</label>
+          <div class="pw-wrap">
+            <input id="resetNewPassword" name="new_password" type="password" required minlength="4" autocomplete="new-password" placeholder="Enter new password">
+            <button type="button" class="btn btn-text btn-icon" onclick="togglePw('resetNewPassword', this)" aria-label="Toggle password">👁</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary submit-btn" data-loading-text="Updating password...">Reset Password</button>
+      </form>
+    </section>
+
+    <!-- Bottom Switcher: Sign In / Sign Up / Forgot Password -->
+    <div class="auth-foot">
+      New villager? <button type="button" onclick="switchAuthTab('signup')">Create an account</button>
+    </div>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="active" data-tab="login" onclick="switchAuthTab('login')">Sign In</button>
+      <button type="button" data-tab="signup" onclick="switchAuthTab('signup')">Sign Up</button>
+      <button type="button" data-tab="forgot" onclick="switchAuthTab('forgot')">Forgot Password</button>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='ui-system.js') }}"></script>
+  <script>
+    const alertBox = document.getElementById('authAlert');
+
+    function showAlert(msg, kind = 'error') {
+      alertBox.textContent = msg;
+      alertBox.className = `inline-msg ${kind}`;
+      alertBox.style.display = 'block';
+    }
+
+    function clearAlert() {
+      alertBox.textContent = '';
+      alertBox.className = 'inline-msg';
+      alertBox.style.display = 'none';
+    }
+
+    function switchAuthTab(tab) {
+      clearAlert();
+      document.querySelectorAll('.auth-tabs button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      document.querySelectorAll('.auth-panel').forEach((panel) => {
+        panel.classList.toggle('active', panel.id === `panel-${tab}`);
+      });
+    }
+
+    function togglePw(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? '🙈' : '👁';
+    }
+
+    function resetBtn(btn) {
+      if (!btn) return;
+      btn.classList.remove('is-loading');
+      if (btn.dataset.orig) {
+        btn.innerHTML = btn.dataset.orig;
+        delete btn.dataset.orig;
+      }
+    }
+
+    async function postForm(url, form) {
+      const btn = form.querySelector('button[type="submit"]');
+      clearAlert();
+      UI.btnLoad(btn, btn?.dataset.loadingText || 'Processing...');
+      UI.progress(65);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'Accept': 'application/json',
+          },
+          body: new URLSearchParams(new FormData(form)).toString(),
+          credentials: 'same-origin',
+        });
+        const data = await res.json().catch(() => ({}));
+        UI.progress(100);
+        return { ok: res.ok && data.ok, data, btn };
+      } catch (err) {
+        UI.progress(100);
+        return { ok: false, data: { error: 'Network error. Please try again.' }, btn };
+      }
+    }
+
+    document.querySelectorAll('input[name="login_hint"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const lbl = document.getElementById('loginUsernameLabel');
+        const inp = document.getElementById('loginUsername');
+        if (radio.value === 'official') {
+          lbl.textContent = 'Official Username';
+          inp.placeholder = 'Enter Clerk or Sarpanch username';
+        } else {
+          lbl.textContent = 'Username or Email';
+          inp.placeholder = 'Enter your email or username';
+        }
+      });
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { ok, data, btn } = await postForm('/login', e.target);
+      if (ok) {
+        window.location.assign(data.redirect || '/');
+        return;
+      }
+      resetBtn(btn);
+      const msg = data.error || 'Invalid username/email or password.';
+      showAlert(msg, 'error');
+      UI.toast(msg, 'error');
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { ok, data, btn } = await postForm('/signup', e.target);
+      resetBtn(btn);
+      if (ok) {
+        const email = document.getElementById('signupEmail').value.trim();
+        e.target.reset();
+        switchAuthTab('login');
+        document.getElementById('loginUsername').value = email;
+        showAlert('Account created! Please sign in with your password.', 'success');
+        UI.toast('Account created successfully.', 'success');
+        return;
+      }
+      const msg = data.error || 'Could not create account.';
+      showAlert(msg, 'error');
+      UI.toast(msg, 'error');
+    });
+
+    document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { ok, data, btn } = await postForm('/forgot-password', e.target);
+      resetBtn(btn);
+      if (ok && data.reset_token) {
+        const box = document.getElementById('tokenResult');
+        const code = document.getElementById('tokenCode');
+        const exp = document.getElementById('tokenExpiry');
+        code.textContent = data.reset_token;
+        exp.textContent = data.expires_at ? `Valid until ${data.expires_at}` : '';
+        box.classList.add('show');
+        document.getElementById('resetToken').value = data.reset_token;
+        showAlert(data.message || 'Reset token generated below.', 'success');
+        code.onclick = () => {
+          navigator.clipboard?.writeText(data.reset_token);
+          UI.toast('Reset token copied.', 'success');
+        };
+        return;
+      }
+      const msg = data.error || 'Could not generate reset token.';
+      showAlert(msg, 'error');
+      UI.toast(msg, 'error');
+    });
+
+    document.getElementById('resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { ok, data, btn } = await postForm('/reset-password', e.target);
+      resetBtn(btn);
+      if (ok) {
+        e.target.reset();
+        document.getElementById('tokenResult').classList.remove('show');
+        switchAuthTab('login');
+        showAlert(data.message || 'Password updated! You can now sign in.', 'success');
+        UI.toast('Password updated.', 'success');
+        return;
+      }
+      const msg = data.error || 'Could not reset password.';
+      showAlert(msg, 'error');
+      UI.toast(msg, 'error');
+    });
+  </script>
+</body>
+</html>

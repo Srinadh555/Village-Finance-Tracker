@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui-system.css') }}">
+  <title>{{ village_name }} — Village Treasure</title>
+  <style>
+    :root {
+      --bg: #f4f7f5; --card: #ffffff; --primary: #1b6b4a;
+      --income: #1e7e34; --profit: #0d6efd; --expense: #c0392b;
+      --text: #1f2933; --muted: #616e7c; --border: #dde3e0;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 3rem; }
+
+    /* Scrolls away normally when scrolling down */
+    header {
+      position: relative; z-index: 1;
+      background: var(--primary); color: #fff;
+      padding: 1.2rem 1.5rem; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 1rem;
+    }
+    header h1 { font-size: 1.3rem; }
+    .header-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    header a, .lang-btn { color: #fff; text-decoration: none; background: rgba(255,255,255,0.18); border: none; padding: 0.45rem 0.85rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+    .lang-btn:hover, header a:hover { background: rgba(255,255,255,0.28); }
+    .container { max-width: 1080px; margin: 1.25rem auto 1.5rem; padding: 0 1rem; position: relative; z-index: 1; }
+
+    /* Sticks at top while navbar scrolls away and body scrolls behind it */
+    .banner-strip {
+      position: sticky; top: 0; z-index: 1000;
+      width: 100%; max-width: 1080px; margin: 5px auto 0;
+      background: #0f172a; overflow: hidden;
+      border-radius: 12px; border: 2px solid var(--primary);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .banner-track {
+      position: relative; width: 100%;
+      aspect-ratio: 16 / 6; max-height: 360px; min-height: 170px;
+    }
+    @media (max-width: 600px) {
+      .banner-strip { margin: 5px 1rem 0; width: auto; }
+      .banner-track { aspect-ratio: 16 / 9; min-height: 160px; }
+    }
+    .banner-slide {
+      position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease;
+      display: flex; align-items: center; justify-content: center; background: #0f172a;
+      pointer-events: none;
+    }
+    .banner-slide.active { opacity: 1; pointer-events: auto; }
+    .banner-slide img, .banner-slide video {
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: center;
+    }
+    .banner-caption {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 0.65rem 1rem;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+      color: #fff;
+    }
+    .banner-caption strong { font-size: 0.98rem; display: block; }
+    .banner-caption small { font-size: 0.8rem; opacity: 0.9; }
+    .banner-dots {
+      position: absolute; right: 0.75rem; bottom: 0.75rem;
+      display: flex; gap: 0.35rem; z-index: 2;
+    }
+    .banner-dots button {
+      width: 8px; height: 8px; border-radius: 99px; border: none;
+      background: rgba(255,255,255,0.45); cursor: pointer; padding: 0;
+    }
+    .banner-dots button.active { background: #fff; width: 18px; }
+
+    .notice-board { background: #fff8e1; border: 1px solid #f2d16b; border-left: 5px solid #d97706; border-radius: 12px; padding: 0.9rem 1.1rem; margin-bottom: 1.2rem; }
+    .notice-board h3 { font-size: 0.9rem; color: #92400e; margin-bottom: 0.4rem; }
+    .notice-item { font-size: 0.88rem; padding: 0.35rem 0; border-top: 1px dashed #e6d59c; }
+    .notice-item:first-of-type { border-top: none; }
+    .notice-tag { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; background: #fef3c7; color: #92400e; padding: 0.1rem 0.45rem; border-radius: 99px; margin-right: 0.35rem; }
+
+    .balance-banner {
+      background: linear-gradient(135deg, #1b6b4a, #2c8f65); color: #fff;
+      padding: 1.6rem; border-radius: 14px; margin-bottom: 1.2rem; text-align: center;
+    }
+    .balance-banner span { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.9; }
+    .balance-banner h2 { font-size: 2.5rem; margin-top: 0.3rem; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat { background: var(--card); padding: 1.1rem; border-radius: 12px; border: 1px solid var(--border); border-left: 5px solid var(--primary); }
+    .stat.income { border-left-color: var(--income); }
+    .stat.profit { border-left-color: var(--profit); }
+    .stat.expense { border-left-color: var(--expense); }
+    .stat small { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 0.72rem; }
+    .stat h3 { font-size: 1.45rem; margin-top: 0.25rem; }
+
+    .card { background: var(--card); padding: 1.1rem; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 1.2rem; }
+    .filters { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+    .filters input, .filters select { padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; background: #fff; }
+    .filters button { background: var(--primary); color: #fff; border: none; padding: 0.58rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
+
+    .report-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+    .report-links { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .dl-btn { text-decoration: none; background: #1f2933; color: #fff; padding: 0.48rem 0.85rem; border-radius: 8px; font-size: 0.84rem; font-weight: 600; }
+    .dl-btn.pdf { background: #1b6b4a; }
+    .dl-btn.fy { background: #0d6efd; }
+    .dl-btn.print { background: #fff; color: #1f2933; border: 1px solid #cbd5e1; }
+
+    .flash { padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.9rem; background: #e6f4ea; color: #1e7e34; }
+    .flash.error { background: #fdecea; color: #c0392b; }
+
+    .tx-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .tx-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+    .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.18rem 0.5rem; border-radius: 99px; text-transform: uppercase; margin-right: 0.35rem; }
+    .b-INCOME { background: #e6f4ea; color: var(--income); }
+    .b-PROFIT { background: #e7f1ff; color: var(--profit); }
+    .b-EXPENSE { background: #fdecea; color: var(--expense); }
+    .amount { font-size: 1.2rem; font-weight: 800; white-space: nowrap; text-align: right; }
+    .amt-INCOME, .amt-PROFIT { color: var(--income); }
+    .amt-EXPENSE { color: var(--expense); }
+    .meta { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+    .tx-actions { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
+    .receipt-link { font-size: 0.82rem; color: var(--primary); font-weight: 600; text-decoration: none; background: none; border: none; cursor: pointer; padding: 0; }
+    .wa-link { font-size: 0.8rem; color: #128C7E; background: #e8f7f3; padding: 0.25rem 0.65rem; border-radius: 6px; text-decoration: none; font-weight: 600; }
+
+    /* Receipt & Before/After Preview Modal */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78); z-index: 9999; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; width: 100%; max-width: 820px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 0.92rem; }
+    .modal-head button { background: #fdecea; color: #c0392b; border: none; padding: 0.35rem 0.75rem; border-radius: 6px; font-weight: 700; cursor: pointer; }
+    .modal-body { padding: 0.75rem; overflow: auto; text-align: center; background: #f8fafc; flex: 1; }
+    .modal-body img { max-width: 100%; max-height: 70vh; border-radius: 8px; }
+    .modal-body iframe { width: 100%; height: 70vh; border: none; border-radius: 8px; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+    .compare-grid figure { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem; }
+    .compare-grid figcaption { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 0.35rem; text-transform: uppercase; }
+    .compare-grid img { width: 100%; max-height: 55vh; object-fit: contain; border-radius: 6px; }
+    @media (max-width: 600px) { .compare-grid { grid-template-columns: 1fr; } }
+    .modal-foot { padding: 0.6rem 1rem; border-top: 1px solid var(--border); text-align: right; font-size: 0.84rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 data-en="{{ village_name }} — Village Treasure" data-te="{{ village_name }} — గ్రామ ఖజానా">{{ village_name }} — Village Treasure</h1>
+      <small style="opacity:0.85;" data-en="Every rupee earned, profited, and spent is open to all villagers" data-te="ప్రతి రూపాయి ఆదాయం, లాభం, ఖర్చు గ్రామస్తులందరికీ బహిరంగం">Every rupee earned, profited, and spent is open to all villagers</small>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="lang-btn" id="langToggle" onclick="toggleLanguage()">తెలుగు</button>
+      {% if session.get('is_admin') %}
+        <a href="/admin" data-en="Treasurer Panel" data-te="కోశాధికారి ప్యానెల్">Treasurer Panel</a>
+      {% endif %}
+      <a href="/logout" data-en="Logout" data-te="లాగౌట్">Logout</a>
+      <button type="button" class="hamburger-btn" onclick="UI.toggleDrawer(true)" aria-label="Menu">☰</button>
+    </div>
+  </header>
+
+  <div id="ptrBar" class="ptr-bar"><span class="spinner dark"></span> Release to refresh ledger...</div>
+
+  {% if banners %}
+    <div class="banner-strip" id="wishBannerStrip">
+      <div class="banner-track" id="wishBannerTrack">
+        {% for b in banners %}
+          {% set m_url = b.media_ref if (b.media_ref.startswith('https://') or b.media_ref.startswith('http://')) else url_for('static', filename='banners/' + b.media_ref) %}
+          <div class="banner-slide {% if loop.first %}active{% endif %}" data-type="{{ b.media_type }}">
+            {% if b.media_type == 'video' %}
+              <video src="{{ m_url }}" muted playsinline preload="metadata"></video>
+            {% else %}
+              <img src="{{ m_url }}" alt="{{ b.title }}">
+            {% endif %}
+            <div class="banner-caption">
+              <strong>{{ b.title }}</strong>
+              {% if b.subtitle %}<small>{{ b.subtitle }}</small>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+        {% if banners|length > 1 %}
+          <div class="banner-dots" id="wishBannerDots">
+            {% for b in banners %}
+              <button type="button" class="{% if loop.first %}active{% endif %}" onclick="goToBanner({{ loop.index0 }})" aria-label="Slide {{ loop.index }}"></button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash {{ category }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if announcements %}
+      <div class="notice-board">
+        <h3 data-en="Village Notice Board" data-te="గ్రామ నోటీసు బోర్డు">Village Notice Board</h3>
+        {% for ann in announcements %}
+          <div class="notice-item">
+            <span class="notice-tag">{{ ann.category }}</span>
+            <strong>{{ ann.title }}:</strong> {{ ann.message }}
+            <span style="color:var(--muted);font-size:0.76rem;">({{ ann.created_at[:10] }})</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="balance-banner">
+      <span data-en="Live Available Balance — {{ village_name }}" data-te="ప్రస్తుతం అందుబాటులో ఉన్న నిధి — {{ village_name }}">Live Available Balance — {{ village_name }}</span>
+      <h2>₹ {{ "%.2f"|format(summary.balance) }}</h2>
+    </div>
+
+    <div class="stats">
+      <div class="stat income">
+        <small data-en="Total Funds / Grants" data-te="మొత్తం నిధులు / గ్రాంట్లు">Total Funds / Grants</small>
+        <h3>₹ {{ "%.2f"|format(summary.total_income) }}</h3>
+      </div>
+      <div class="stat profit">
+        <small data-en="Village Profit Added" data-te="గ్రామ లాభం జత చేయబడింది">Village Profit Added</small>
+        <h3>₹ {{ "%.2f"|format(summary.total_profit) }}</h3>
+      </div>
+      <div class="stat expense">
+        <small data-en="Total Amount Spent" data-te="మొత్తం ఖర్చు చేసిన మొత్తం">Total Amount Spent</small>
+        <h3>₹ {{ "%.2f"|format(summary.total_expense) }}</h3>
+      </div>
+    </div>
+
+    <!-- Official UPI Donation QR -->
+    <div class="card" style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap;">
+      <img src="{{ qr_url }}" alt="Devi Chintapadu UPI QR" style="width:150px;height:150px;border-radius:10px;border:1px solid var(--border);">
+      <div>
+        <h3 data-en="Contribute to {{ village_name }} Fund (UPI)" data-te="{{ village_name }} నిధికి విరాళం (UPI)">Contribute to {{ village_name }} Fund (UPI)</h3>
+        <p style="font-size:0.9rem;color:var(--muted);margin-top:0.3rem;">UPI ID: <strong>{{ upi_id }}</strong> ({{ upi_name }})</p>
+        <a class="wa-link" style="display:inline-block;margin-top:0.6rem;" href="{{ upi_uri }}">Open UPI App</a>
+      </div>
+    </div>
+
+    {% set report_month = selected_month if selected_month != 'All' else (months|first if months else 'All') %}
+    {% set report_fy = selected_fy if selected_fy != 'All' else current_fy %}
+    <div class="card report-bar">
+      <div style="font-size:0.9rem;font-weight:600;" data-en="Gram Sabha Reports &amp; Notice Sheet" data-te="గ్రామ సభ నివేదికలు &amp; నోటీసు షీట్">
+        Gram Sabha Reports &amp; Notice Sheet
+      </div>
+      <div class="report-links">
+        <a class="dl-btn" href="{{ url_for('download_monthly_csv', month=report_month) }}" data-en="Monthly CSV" data-te="నెలవారీ CSV">Monthly CSV</a>
+        <a class="dl-btn pdf" id="monthlyPdfLink" data-base-href="{{ url_for('download_monthly_pdf', month=report_month) }}" href="{{ url_for('download_monthly_pdf', month=report_month) }}" data-en="Monthly PDF" data-te="నెలవారీ PDF">Monthly PDF</a>
+        <a class="dl-btn fy" href="{{ url_for('download_annual_pdf', fy=report_fy) }}">Annual PDF (FY {{ report_fy }})</a>
+        <a class="dl-btn print" href="{{ url_for('print_notice', month=selected_month, fy=selected_fy) }}" target="_blank">Print Notice (A4)</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <form class="filters" method="GET" action="/">
+        <input type="text" name="q" placeholder="Search reason, work, ward, or person..." value="{{ search }}" style="flex:1;min-width:180px;">
+        <select name="fy">
+          <option value="All" {% if selected_fy == 'All' %}selected{% endif %}>All FYs</option>
+          {% for f in fys %}
+            <option value="{{ f }}" {% if selected_fy == f %}selected{% endif %}>FY {{ f }}</option>
+          {% endfor %}
+        </select>
+        <select name="month">
+          <option value="All" {% if selected_month == 'All' %}selected{% endif %}>All Months</option>
+          {% for m in months %}
+            <option value="{{ m }}" {% if selected_month == m %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+        <select name="type">
+          <option value="All" {% if selected_type == 'All' %}selected{% endif %}>All Types</option>
+          <option value="INCOME" {% if selected_type == 'INCOME' %}selected{% endif %}>Income / Grants</option>
+          <option value="PROFIT" {% if selected_type == 'PROFIT' %}selected{% endif %}>Village Profit</option>
+          <option value="EXPENSE" {% if selected_type == 'EXPENSE' %}selected{% endif %}>Expenses</option>
+        </select>
+        <select name="category">
+          <option value="All" {% if selected_category == 'All' %}selected{% endif %}>All</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" data-en="Filter" data-te="ఫిల్టర్">Filter</button>
+      </form>
+    </div>
+
+    <div class="tx-list" id="ledgerSection">
+      {% for tx in transactions %}
+        {% set wa_text = (village_name ~ " Fund (" ~ tx.tx_type ~ "): " ~ tx.title ~ " | ₹" ~ "%.2f"|format(tx.amount) ~ " | " ~ tx.category ~ " | " ~ tx.created_at ~ " | By: " ~ tx.person_name) %}
+        <div class="tx-item">
+          <div>
+            <span class="badge b-{{ tx.tx_type }}">{{ tx.tx_type }}</span>
+            <span style="font-size:0.75rem;color:var(--muted);">#{{ tx.id }} • {{ tx.category }} • {{ tx.month_key }}</span>
+            <h4 style="margin-top:0.25rem;font-size:1rem;">{{ tx.title }}</h4>
+            {% if tx.description %}<p style="font-size:0.88rem;margin-top:0.2rem;">{{ tx.description }}</p>{% endif %}
+            <div class="meta">Date: {{ tx.created_at }} &nbsp;|&nbsp; Handled by: {{ tx.person_name }}</div>
+            {% if tx.location_tag %}<div class="meta">Location: {{ tx.location_tag }}</div>{% endif %}
+            <div class="tx-actions">
+              {% set r_str = (tx.receipt_file | string) | trim if tx.receipt_file else '' %}
+              {% set b_str = (tx.before_photo | string) | trim if tx.before_photo else '' %}
+              {% set a_str = (tx.after_photo | string) | trim if tx.after_photo else '' %}
+              {% set r_url = (r_str if (r_str.startswith('https://') or r_str.startswith('http://')) else url_for('static', filename='receipts/' + r_str)) if r_str else '' %}
+              {% set b_url = (b_str if (b_str.startswith('https://') or b_str.startswith('http://')) else url_for('static', filename='receipts/' + b_str)) if b_str else '' %}
+              {% set a_url = (a_str if (a_str.startswith('https://') or a_str.startswith('http://')) else url_for('static', filename='receipts/' + a_str)) if a_str else '' %}
+              {% if r_url or b_url or a_url %}
+                <button
+                  type="button"
+                  class="receipt-link"
+                  data-receipt="{{ r_url }}"
+                  data-before="{{ b_url }}"
+                  data-after="{{ a_url }}"
+                  data-location="{{ tx.location_tag or '' }}"
+                  data-title="{{ tx.title }}"
+                  onclick="openReceiptModalFromBtn(this)"
+                  data-en="View Bill / Photos"
+                  data-te="బిల్లు / ఫోటోలు చూడండి"
+                >View Bill / Photos</button>
+              {% endif %}
+              <a class="wa-link" href="https://wa.me/?text={{ wa_text|urlencode }}" target="_blank" rel="noopener noreferrer" data-en="Share on WhatsApp" data-te="WhatsApp లో షేర్ చేయండి">Share on WhatsApp</a>
+            </div>
+          </div>
+          <div class="amount amt-{{ tx.tx_type }}">
+            {% if tx.tx_type == 'EXPENSE' %}-{% else %}+{% endif %} ₹ {{ "%.2f"|format(tx.amount) }}
+          </div>
+        </div>
+      {% else %}
+        <div class="card" style="text-align:center;color:var(--muted);" data-en="No records found yet." data-te="ఇంకా ఎటువంటి వివరాలు నమోదు కాలేదు.">No records found yet.</div>
+      {% endfor %}
+    </div>
+
+    <!-- Villager Question Box -->
+    <div class="card" id="questions" style="margin-top:1.2rem;">
+      <h3 style="margin-bottom:0.75rem;" data-en="Villager Questions &amp; Gram Sabha Replies" data-te="గ్రామస్తుల ప్రశ్నలు &amp; సమాధానాలు">Villager Questions &amp; Gram Sabha Replies</h3>
+      <form method="POST" action="/questions" style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <input type="text" name="villager_name" placeholder="Your Name" required style="padding:0.55rem;border:1px solid var(--border);border-radius:8px;">
+        <input type="number" name="tx_id" placeholder="Tx ID (optional)" style="width:150px;padding:0.55rem;border:1px solid var(--border);border-radius:8px;">
+        <input type="text" name="question" placeholder="Ask about any expense or profit..." required style="flex:1;min-width:220px;padding:0.55rem;border:1px solid var(--border);border-radius:8px;">
+        <button type="submit" style="background:var(--primary);color:#fff;border:none;padding:0.58rem 1rem;border-radius:8px;font-weight:600;cursor:pointer;">Ask</button>
+      </form>
+      {% for q in questions %}
+        <div style="border-top:1px solid var(--border);padding:0.7rem 0;">
+          <strong>{{ q.villager_name }}</strong> {% if q.tx_id %}<span style="font-size:0.78rem;color:var(--muted);">(Tx #{{ q.tx_id }})</span>{% endif %}
+          <p style="margin-top:0.2rem;">{{ q.question }}</p>
+          {% if q.reply %}
+            <p style="margin-top:0.35rem;color:var(--primary);font-size:0.88rem;"><strong>Reply ({{ q.replied_by }}):</strong> {{ q.reply }}</p>
+          {% endif %}
+        </div>
+      {% else %}
+        <p style="color:var(--muted);font-size:0.88rem;">No questions asked yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Lightbox Modal for Receipts & Before/After Photos -->
+  <div class="modal-backdrop" id="receiptModal" onclick="if(event.target === this) closeReceiptModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="receiptModalTitle">Bill / Proof</span>
+        <button type="button" onclick="closeReceiptModal()">Close</button>
+      </div>
+      <div class="modal-body" id="receiptModalBody"></div>
+      <div class="modal-foot">
+        <a id="receiptModalNewTab" href="#" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:600;text-decoration:none;">Open in New Tab</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Language Toggle (English <-> Telugu) ---
+    let currentLang = localStorage.getItem('village_lang') || 'en';
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem('village_lang', lang);
+
+      document.querySelectorAll('[data-en][data-te]').forEach(el => {
+        el.textContent = lang === 'te' ? el.dataset.te : el.dataset.en;
+      });
+
+      const toggleBtn = document.getElementById('langToggle');
+      if (toggleBtn) {
+        toggleBtn.textContent = lang === 'te' ? 'English' : 'తెలుగు';
+      }
+
+      const pdfLink = document.getElementById('monthlyPdfLink');
+      if (pdfLink && pdfLink.dataset.baseHref) {
+        const sep = pdfLink.dataset.baseHref.includes('?') ? '&' : '?';
+        pdfLink.href = `${pdfLink.dataset.baseHref}${sep}lang=${lang}`;
+      }
+    }
+
+    function toggleLanguage() {
+      applyLanguage(currentLang === 'en' ? 'te' : 'en');
+    }
+
+    applyLanguage(currentLang);
+
+    // --- Sticky Banner Carousel ---
+    const bannerSlides = document.querySelectorAll('#wishBannerTrack .banner-slide');
+    const bannerDots = document.querySelectorAll('#wishBannerDots button');
+    let bannerIndex = 0;
+    let bannerTimer = null;
+
+    function goToBanner(idx) {
+      if (!bannerSlides.length) return;
+      clearTimeout(bannerTimer);
+
+      bannerSlides.forEach((slide, i) => {
+        const isActive = i === idx;
+        slide.classList.toggle('active', isActive);
+        const video = slide.querySelector('video');
+        if (video) {
+          if (isActive) {
+            video.currentTime = 0;
+            video.play().catch(() => {});
+            video.onended = () => goToBanner((idx + 1) % bannerSlides.length);
+          } else {
+            video.pause();
+            video.onended = null;
+          }
+        }
+      });
+
+      bannerDots.forEach((dot, i) => dot.classList.toggle('active', i === idx));
+      bannerIndex = idx;
+
+      if (bannerSlides.length > 1) {
+        const activeSlide = bannerSlides[idx];
+        if (activeSlide.dataset.type !== 'video') {
+          bannerTimer = setTimeout(() => {
+            goToBanner((bannerIndex + 1) % bannerSlides.length);
+          }, 4500);
+        }
+      }
+    }
+
+    if (bannerSlides.length > 0) {
+      goToBanner(0);
+    }
+
+    // --- Receipt & Before/After Preview Modal ---
+    function isPdfUrl(url) {
+      return /\.pdf(\?|#|$)/i.test(url || '');
+    }
+
+    function openReceiptModalFromBtn(btn) {
+      const receiptUrl = btn.dataset.receipt || '';
+      const beforeUrl = btn.dataset.before || '';
+      const afterUrl = btn.dataset.after || '';
+      const locationTag = btn.dataset.location || '';
+      const title = btn.dataset.title || 'Bill / Proof';
+
+      const modal = document.getElementById('receiptModal');
+      const modalTitle = document.getElementById('receiptModalTitle');
+      const modalBody = document.getElementById('receiptModalBody');
+      const newTabLink = document.getElementById('receiptModalNewTab');
+
+      modalTitle.textContent = title;
+      modalBody.innerHTML = '';
+
+      if (locationTag) {
+        const loc = document.createElement('p');
+        loc.style.cssText = 'font-size:0.82rem;color:#616e7c;margin-bottom:0.5rem;';
+        loc.textContent = `Location: ${locationTag}`;
+        modalBody.appendChild(loc);
+      }
+
+      if (receiptUrl) {
+        if (isPdfUrl(receiptUrl)) {
+          const iframe = document.createElement('iframe');
+          iframe.src = receiptUrl;
+          iframe.title = title;
+          modalBody.appendChild(iframe);
+        } else {
+          const img = document.createElement('img');
+          img.src = receiptUrl;
+          img.alt = title;
+          modalBody.appendChild(img);
+        }
+      }
+
+      if (beforeUrl || afterUrl) {
+        const grid = document.createElement('div');
+        grid.className = 'compare-grid';
+
+        if (beforeUrl) {
+          const fig = document.createElement('figure');
+          const cap = document.createElement('figcaption');
+          cap.textContent = 'Before';
+          const img = document.createElement('img');
+          img.src = beforeUrl;
+          img.alt = `${title} - Before`;
+          fig.appendChild(cap);
+          fig.appendChild(img);
+          grid.appendChild(fig);
+        }
+
+        if (afterUrl) {
+          const fig = document.createElement('figure');
+          const cap = document.createElement('figcaption');
+          cap.textContent = 'After';
+          const img = document.createElement('img');
+          img.src = afterUrl;
+          img.alt = `${title} - After`;
+          fig.appendChild(cap);
+          fig.appendChild(img);
+          grid.appendChild(fig);
+        }
+
+        modalBody.appendChild(grid);
+      }
+
+      const primaryUrl = receiptUrl || afterUrl || beforeUrl;
+      if (primaryUrl) {
+        newTabLink.href = primaryUrl;
+        newTabLink.style.display = 'inline';
+      } else {
+        newTabLink.style.display = 'none';
+      }
+
+      modal.classList.add('open');
+    }
+
+    function closeReceiptModal() {
+      const modal = document.getElementById('receiptModal');
+      const modalBody = document.getElementById('receiptModalBody');
+      modal.classList.remove('open');
+      modalBody.innerHTML = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeReceiptModal();
+    });
+  </script>
+
+  <!-- Mobile Hamburger Drawer -->
+  <div class="drawer-backdrop" id="navDrawerBg" onclick="UI.toggleDrawer(false)"></div>
+  <aside class="drawer" id="navDrawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <strong>{{ village_name }}</strong>
+      <button type="button" class="btn btn-text btn-icon" onclick="UI.toggleDrawer(false)">✕</button>
+    </div>
+    <a class="btn btn-tertiary" href="#ledgerSection" onclick="UI.toggleDrawer(false)">Ledger</a>
+    <a class="btn btn-secondary" href="#questions" onclick="UI.toggleDrawer(false)">Villager Questions</a>
+    {% if session.get('is_admin') %}
+      <a class="btn btn-primary" href="/admin">Treasurer Panel</a>
+    {% endif %}
+    <button type="button" class="btn btn-outlined" onclick="UI.toggleSheet('filterSheet', true); UI.toggleDrawer(false);">Filters</button>
+    <a class="btn btn-text" href="/logout" style="margin-top:auto;">Logout</a>
+  </aside>
+
+  <!-- Bottom Sheet for Quick Mobile Filters -->
+  <div class="sheet-backdrop" id="filterSheet" onclick="if(event.target===this) UI.toggleSheet('filterSheet', false)">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <h3 style="margin-bottom:0.75rem;">Quick Filter Transactions</h3>
+      <div class="chip-row" style="margin-bottom:0.9rem;">
+        <a class="chip {{ 'active' if selected_type=='All' else '' }}" href="/?type=All">All</a>
+        <a class="chip {{ 'active' if selected_type=='INCOME' else '' }}" href="/?type=INCOME">Income</a>
+        <a class="chip {{ 'active' if selected_type=='PROFIT' else '' }}" href="/?type=PROFIT">Profit</a>
+        <a class="chip {{ 'active' if selected_type=='EXPENSE' else '' }}" href="/?type=EXPENSE">Expenses</a>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="UI.toggleSheet('filterSheet', false)">Done</button>
+    </div>
+  </div>
+
+  <!-- Floating Action Button (Quick Filter) -->
+  <button type="button" class="fab" title="Quick Filters" onclick="UI.toggleSheet('filterSheet', true)">⚡</button>
+
+  <script src="{{ url_for('static', filename='ui-system.js') }}"></script>
+  <script>
+    // Progressive Infinite Scroll for .tx-item (shows 10 at a time smoothly)
+    const txItems = [...document.querySelectorAll('.tx-list .tx-item')];
+    let shown = 10;
+    function updateVisibleTx() {
+      txItems.forEach((el, i) => {
+        el.style.display = i < shown ? 'flex' : 'none';
+        el.classList.add('hover-lift', 'anim-in');
+      });
+    }
+    if (txItems.length > shown) {
+      updateVisibleTx();
+      window.addEventListener('scroll', () => {
+        if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 160 && shown < txItems.length) {
+          shown += 10;
+          updateVisibleTx();
+          UI.toast(`Loaded ${Math.min(shown, txItems.length)} of ${txItems.length} records`, 'success', 1600);
+        }
+      });
+    } else {
+      txItems.forEach(el => el.classList.add('hover-lift', 'anim-in'));
+    }
+
+    // Snackbar feedback when copying UPI ID
+    document.querySelectorAll('strong').forEach(el => {
+      if (el.textContent.includes('@')) {
+        el.style.cursor = 'pointer';
+        el.title = 'Click to copy UPI ID';
+        el.onclick = () => {
+          navigator.clipboard?.writeText(el.textContent.trim());
+          UI.snackbar('UPI ID copied to clipboard', 'OK');
+        };
+      }
+    });
+  </script>
+</body>
+</html>

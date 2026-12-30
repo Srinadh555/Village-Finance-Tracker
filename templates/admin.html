@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ village_name }} — Treasurer Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui-system.css') }}">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 3rem; }
+
+    header {
+      background: var(--primary); color: #fff;
+      padding: 1.1rem 1.5rem; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 0.75rem;
+    }
+    header h1 { font-size: 1.28rem; }
+    .header-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+
+    .container { max-width: 1120px; margin: 1.2rem auto; padding: 0 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; margin-bottom: 1rem; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.85rem; margin-bottom: 1rem; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 12px; padding: 0.95rem 1rem; }
+    .stat.income { border-left-color: var(--income); }
+    .stat.profit { border-left-color: var(--profit); }
+    .stat.expense { border-left-color: var(--expense); }
+    .stat small { color: var(--muted); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+    .stat h3 { font-size: 1.35rem; margin-top: 0.2rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+    input, select, textarea {
+      width: 100%; padding: 0.6rem 0.75rem; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.9rem; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(27, 107, 74, 0.12);
+    }
+
+    .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.18rem 0.5rem; border-radius: 99px; text-transform: uppercase; }
+    .b-INCOME { background: #e6f4ea; color: var(--income); }
+    .b-PROFIT { background: #e7f1ff; color: var(--profit); }
+    .b-EXPENSE { background: #fdecea; color: var(--expense); }
+    .b-PENDING { background: #fef3c7; color: #92400e; }
+    .b-APPROVED { background: #e6f4ea; color: var(--income); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 0.68rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; background: #f8faf9; }
+
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.85rem; margin-top: 0.85rem; }
+    .media-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+    .media-card img, .media-card video { width: 100%; height: 140px; object-fit: cover; display: block; background: #0f172a; }
+    .media-card .body { padding: 0.7rem; }
+
+    .btn-sm { padding: 0.36rem 0.68rem; font-size: 0.78rem; border-radius: 7px; }
+    .btn-danger { background: #fdecea; color: var(--expense); border-color: #f5c2c7; }
+    .btn-danger:hover { background: var(--expense); color: #fff; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78); z-index: 12000; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; width: 100%; max-width: 820px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); font-weight: 700; }
+    .modal-body { padding: 0.75rem; overflow: auto; text-align: center; background: #f8fafc; flex: 1; }
+    .modal-body img { max-width: 100%; max-height: 68vh; border-radius: 8px; }
+    .modal-body iframe { width: 100%; height: 68vh; border: none; border-radius: 8px; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+    .compare-grid figure { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem; }
+    .compare-grid figcaption { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 0.35rem; text-transform: uppercase; }
+    .compare-grid img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 6px; }
+    @media (max-width: 600px) { .compare-grid { grid-template-columns: 1fr; } }
+    .modal-foot { padding: 0.65rem 1rem; border-top: 1px solid var(--border); text-align: right; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1><span class="pulse-dot"></span>{{ village_name }} — Treasurer Panel</h1>
+      <small style="opacity:0.88;">
+        Signed in as <strong>{{ session.get('admin_user', 'Official') }}</strong>
+        ({{ role or session.get('admin_role', 'CLERK') }})
+      </small>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-ghost" href="/">Villager Ledger</a>
+      {% if (role or session.get('admin_role')) == 'SARPANCH' and not use_mysql %}
+        <a class="btn btn-ghost" href="/admin/backup-db">Backup DB</a>
+      {% endif %}
+      <a class="btn btn-ghost" href="/logout">Logout</a>
+      <button type="button" class="hamburger-btn" onclick="UI.toggleDrawer(true)" aria-label="Menu">☰</button>
+    </div>
+  </header>
+
+  <div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="inline-msg {{ 'error' if category == 'error' else 'success' }}" style="display:block;margin-bottom:0.85rem;">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <nav class="stack-nav">
+      <a href="/">← Village Ledger</a> <span>/</span> <strong>Treasurer Panel</strong>
+    </nav>
+
+    {% set pending_list = questions | selectattr('reply', 'equalto', None) | list if questions is defined else [] %}
+    <div class="top-tabs">
+      <button type="button" class="tab-btn active" data-tab-group="admin" data-target="tabTx" onclick="UI.switchTab('admin', 'tabTx')">Transactions</button>
+      <button type="button" class="tab-btn" data-tab-group="admin" data-target="tabBanners" onclick="UI.switchTab('admin', 'tabBanners')">Festival Banners</button>
+      <button type="button" class="tab-btn" data-tab-group="admin" data-target="tabQuestions" onclick="UI.switchTab('admin', 'tabQuestions')">
+        Questions <span class="badge-count">{{ pending_list|length }}</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab-group="admin" data-target="tabNotices" onclick="UI.switchTab('admin', 'tabNotices')">Notices</button>
+    </div>
+
+    {% if summary is defined %}
+      <div class="stats">
+        <div class="stat hover-lift">
+          <small>Available Balance</small>
+          <h3>₹ {{ "%.2f"|format(summary.balance) }}</h3>
+        </div>
+        <div class="stat income hover-lift">
+          <small>Total Income / Grants</small>
+          <h3>₹ {{ "%.2f"|format(summary.total_income) }}</h3>
+        </div>
+        <div class="stat profit hover-lift">
+          <small>Village Profit</small>
+          <h3>₹ {{ "%.2f"|format(summary.total_profit) }}</h3>
+        </div>
+        <div class="stat expense hover-lift">
+          <small>Total Expenses</small>
+          <h3>₹ {{ "%.2f"|format(summary.total_expense) }}</h3>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- 1. Transactions Tab -->
+    <section id="tabTx" class="tab-panel active" data-panel-group="admin">
+      <div class="card hover-lift">
+        <h3 style="margin-bottom:0.65rem;">Add Transaction</h3>
+        <form method="POST" action="/admin" enctype="multipart/form-data">
+          <input type="hidden" name="action" value="add_tx">
+          <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:0.35rem;">Transaction Type</label>
+          <div class="segmented">
+            <input type="radio" id="txInc" name="tx_type" value="INCOME" checked>
+            <label for="txInc">Income</label>
+            <input type="radio" id="txPro" name="tx_type" value="PROFIT">
+            <label for="txPro">Profit</label>
+            <input type="radio" id="txExp" name="tx_type" value="EXPENSE">
+            <label for="txExp">Expense</label>
+          </div>
+
+          <div class="grid-3">
+            <input type="text" name="title" placeholder="Title / Work Name" required>
+            <input type="number" step="0.01" min="0.01" name="amount" placeholder="Amount (₹)" required>
+            <select name="category">
+              {% for cat in categories|default(['Roads', 'Water', 'Electricity', 'Festival', 'Education', 'Sanitation', 'Auction/Profit', 'General']) %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="person_name" placeholder="Handled by / Donor">
+            <input type="text" name="location_tag" placeholder="Ward / Location tag">
+            <input type="text" name="month_key" value="{{ default_month or '' }}" placeholder="Month (e.g., 2026-12)">
+          </div>
+
+          <textarea name="description" rows="2" placeholder="Description, bill notes, or Gram Sabha context..." style="margin-top:0.75rem;"></textarea>
+
+          <div class="grid-3">
+            <label style="font-size:0.82rem;color:var(--muted);">
+              Bill / Receipt (Image or PDF)
+              <input type="file" name="receipt" accept="image/*,.pdf" style="margin-top:0.25rem;">
+            </label>
+            <label style="font-size:0.82rem;color:var(--muted);">
+              Before Work Photo
+              <input type="file" name="before_photo" accept="image/*" style="margin-top:0.25rem;">
+            </label>
+            <label style="font-size:0.82rem;color:var(--muted);">
+              After Work Photo
+              <input type="file" name="after_photo" accept="image/*" style="margin-top:0.25rem;">
+            </label>
+          </div>
+
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.9rem;">
+            <button type="submit" class="btn btn-primary" data-loading-text="Saving...">Save Transaction</button>
+            <button type="reset" class="btn btn-secondary">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card hover-lift">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+          <h3>Recent Transactions</h3>
+          <input type="search" id="adminTxSearch" placeholder="Quick filter by title, ward, or person..." style="max-width:300px;" oninput="filterAdminRows(this.value)">
+        </div>
+
+        <div class="table-wrap">
+          <table id="adminTxTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Title &amp; Notes</th>
+                <th>Amount</th>
+                <th>Proof</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tx in transactions|default([]) %}
+                {% set r_str = (tx.receipt_file | string) | trim if tx.receipt_file else '' %}
+                {% set b_str = (tx.before_photo | string) | trim if tx.before_photo else '' %}
+                {% set a_str = (tx.after_photo | string) | trim if tx.after_photo else '' %}
+                {% set r_url = (r_str if (r_str.startswith('https://') or r_str.startswith('http://')) else url_for('static', filename='receipts/' + r_str)) if r_str else '' %}
+                {% set b_url = (b_str if (b_str.startswith('https://') or b_str.startswith('http://')) else url_for('static', filename='receipts/' + b_str)) if b_str else '' %}
+                {% set a_url = (a_str if (a_str.startswith('https://') or a_str.startswith('http://')) else url_for('static', filename='receipts/' + a_str)) if a_str else '' %}
+                <tr>
+                  <td>#{{ tx.id }}</td>
+                  <td><span class="badge b-{{ tx.tx_type }}">{{ tx.tx_type }}</span></td>
+                  <td>
+                    <strong>{{ tx.title }}</strong>
+                    <div style="font-size:0.78rem;color:var(--muted);">
+                      {{ tx.category }} • {{ tx.month_key }} • {{ tx.person_name }}
+                      {% if tx.location_tag %} • {{ tx.location_tag }}{% endif %}
+                    </div>
+                  </td>
+                  <td style="white-space:nowrap;font-weight:700;">₹ {{ "%.2f"|format(tx.amount) }}</td>
+                  <td>
+                    {% if r_url or b_url or a_url %}
+                      <button
+                        type="button"
+                        class="btn btn-tertiary btn-sm"
+                        data-receipt="{{ r_url }}"
+                        data-before="{{ b_url }}"
+                        data-after="{{ a_url }}"
+                        data-location="{{ tx.location_tag or '' }}"
+                        data-title="{{ tx.title }}"
+                        onclick="openReceiptModalFromBtn(this)"
+                      >View Media</button>
+                    {% else %}
+                      <span style="color:var(--muted);font-size:0.78rem;">—</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% set status = tx.status or 'APPROVED' %}
+                    <span class="badge b-{{ 'PENDING' if status == 'PENDING' else 'APPROVED' }}">{{ status }}</span>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    {% if (role or session.get('admin_role')) == 'SARPANCH' and status == 'PENDING' %}
+                      <form method="POST" action="/admin" style="display:inline;">
+                        <input type="hidden" name="action" value="approve_tx">
+                        <input type="hidden" name="tx_id" value="{{ tx.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                      </form>
+                    {% endif %}
+                    <form method="POST" action="/admin" style="display:inline;" onsubmit="return confirm('Delete transaction #{{ tx.id }}?');">
+                      <input type="hidden" name="action" value="delete_tx">
+                      <input type="hidden" name="tx_id" value="{{ tx.id }}">
+                      <button type="submit" class="btn btn-outlined btn-danger btn-sm">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="7" style="text-align:center;color:var(--muted);padding:1.25rem;">No transactions recorded yet.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Festival Banners Tab -->
+    <section id="tabBanners" class="tab-panel" data-panel-group="admin">
+      <div class="card hover-lift">
+        <h3 style="margin-bottom:0.65rem;">Upload Festival / Wish Banner (Photo or Video)</h3>
+        <form method="POST" action="/admin" enctype="multipart/form-data">
+          <input type="hidden" name="action" value="add_banner">
+          <div class="grid-2">
+            <input type="text" name="banner_title" placeholder="Banner Title (e.g., Sankranti Wishes)" required>
+            <input type="text" name="banner_subtitle" placeholder="Subtitle / Greeting line (optional)">
+            <input type="file" name="banner_media" accept="image/*,video/*" multiple required>
+          </div>
+          <button type="submit" class="btn btn-primary" data-loading-text="Publishing..." style="margin-top:0.85rem;">Publish Banner</button>
+        </form>
+      </div>
+
+      <div class="card hover-lift">
+        <h3>Active Banners</h3>
+        <div class="media-grid">
+          {% for b in banners|default([]) %}
+            {% set m_url = b.media_ref if (b.media_ref.startswith('https://') or b.media_ref.startswith('http://')) else url_for('static', filename='banners/' + b.media_ref) %}
+            <div class="media-card">
+              {% if b.media_type == 'video' %}
+                <video src="{{ m_url }}" muted playsinline controls preload="metadata"></video>
+              {% else %}
+                <img src="{{ m_url }}" alt="{{ b.title }}">
+              {% endif %}
+              <div class="body">
+                <strong>{{ b.title }}</strong>
+                {% if b.subtitle %}<p style="font-size:0.8rem;color:var(--muted);margin-top:0.2rem;">{{ b.subtitle }}</p>{% endif %}
+                <form method="POST" action="/admin" style="margin-top:0.55rem;" onsubmit="return confirm('Remove this banner?');">
+                  <input type="hidden" name="action" value="delete_banner">
+                  <input type="hidden" name="banner_id" value="{{ b.id }}">
+                  <button type="submit" class="btn btn-outlined btn-danger btn-sm">Remove</button>
+                </form>
+              </div>
+            </div>
+          {% else %}
+            <p style="color:var(--muted);font-size:0.88rem;margin-top:0.5rem;">No banners uploaded yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Villager Questions Tab -->
+    <section id="tabQuestions" class="tab-panel" data-panel-group="admin">
+      <div class="card hover-lift">
+        <h3 style="margin-bottom:0.65rem;">Reply to Villager Questions</h3>
+        {% for q in questions|default([]) %}
+          <form method="POST" action="/admin" style="border-top:1px solid var(--border);padding:0.8rem 0;">
+            <input type="hidden" name="action" value="reply_question">
+            <input type="hidden" name="q_id" value="{{ q.id }}">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+              <div>
+                <strong>{{ q.villager_name }}</strong>
+                {% if q.tx_id %}<span style="color:var(--muted);font-size:0.8rem;">(Tx #{{ q.tx_id }})</span>{% endif %}
+              </div>
+              <span class="badge {{ 'b-APPROVED' if q.reply else 'b-PENDING' }}">{{ 'Replied' if q.reply else 'Pending' }}</span>
+            </div>
+            <p style="margin:0.3rem 0 0.55rem;">{{ q.question }}</p>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <input type="text" name="reply_text" value="{{ q.reply or '' }}" placeholder="Write official Gram Sabha reply..." style="flex:1;min-width:220px;" required>
+              <button type="submit" class="btn btn-primary" data-loading-text="Sending...">Send Reply</button>
+            </div>
+            {% if q.replied_by %}
+              <small style="display:block;color:var(--muted);margin-top:0.35rem;">Last replied by {{ q.replied_by }}{% if q.replied_at %} on {{ q.replied_at[:16] }}{% endif %}</small>
+            {% endif %}
+          </form>
+        {% else %}
+          <p style="color:var(--muted);font-size:0.9rem;">No villager questions yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- 4. Notices Tab -->
+    <section id="tabNotices" class="tab-panel" data-panel-group="admin">
+      <div class="card hover-lift">
+        <h3 style="margin-bottom:0.65rem;">Post Village Notice</h3>
+        <form method="POST" action="/admin">
+          <input type="hidden" name="action" value="add_announcement">
+          <div class="grid-2">
+            <input type="text" name="ann_category" placeholder="Category (e.g., Gram Sabha, Water, Audit)" required>
+            <input type="text" name="ann_title" placeholder="Notice Title" required>
+          </div>
+          <textarea name="ann_message" rows="2" placeholder="Notice message visible to all villagers..." style="margin-top:0.75rem;" required></textarea>
+          <button type="submit" class="btn btn-primary" data-loading-text="Posting..." style="margin-top:0.85rem;">Post Notice</button>
+        </form>
+      </div>
+
+      <div class="card hover-lift">
+        <h3>Published Notices</h3>
+        {% for ann in announcements|default([]) %}
+          <div style="border-top:1px solid var(--border);padding:0.7rem 0;display:flex;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;align-items:flex-start;">
+            <div>
+              <span class="badge b-PENDING">{{ ann.category }}</span>
+              <strong>{{ ann.title }}</strong>
+              <p style="font-size:0.88rem;margin-top:0.2rem;">{{ ann.message }}</p>
+            </div>
+            <form method="POST" action="/admin" onsubmit="return confirm('Delete this notice?');">
+              <input type="hidden" name="action" value="delete_announcement">
+              <input type="hidden" name="ann_id" value="{{ ann.id }}">
+              <button type="submit" class="btn btn-outlined btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        {% else %}
+          <p style="color:var(--muted);font-size:0.88rem;margin-top:0.4rem;">No notices posted yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <!-- Receipt & Before/After Preview Modal -->
+  <div class="modal-backdrop" id="receiptModal" onclick="if(event.target === this) closeReceiptModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="receiptModalTitle">Bill / Proof</span>
+        <button type="button" class="btn btn-outlined btn-danger btn-sm" onclick="closeReceiptModal()">Close</button>
+      </div>
+      <div class="modal-body" id="receiptModalBody"></div>
+      <div class="modal-foot">
+        <a id="receiptModalNewTab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-text">Open in New Tab</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div class="drawer-backdrop" id="navDrawerBg" onclick="UI.toggleDrawer(false)"></div>
+  <aside class="drawer" id="navDrawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <strong>{{ village_name }}</strong>
+      <button type="button" class="btn btn-text btn-icon" onclick="UI.toggleDrawer(false)">✕</button>
+    </div>
+    <button type="button" class="btn btn-tertiary" onclick="UI.switchTab('admin','tabTx');UI.toggleDrawer(false);">Transactions</button>
+    <button type="button" class="btn btn-secondary" onclick="UI.switchTab('admin','tabBanners');UI.toggleDrawer(false);">Festival Banners</button>
+    <button type="button" class="btn btn-secondary" onclick="UI.switchTab('admin','tabQuestions');UI.toggleDrawer(false);">Questions</button>
+    <button type="button" class="btn btn-secondary" onclick="UI.switchTab('admin','tabNotices');UI.toggleDrawer(false);">Notices</button>
+    <a class="btn btn-outlined" href="/">Villager Ledger</a>
+    <a class="btn btn-text" href="/logout" style="margin-top:auto;">Logout</a>
+  </aside>
+
+  <script src="{{ url_for('static', filename='ui-system.js') }}"></script>
+  <script>
+    function filterAdminRows(query) {
+      const q = (query || '').toLowerCase().trim();
+      document.querySelectorAll('#adminTxTable tbody tr').forEach(tr => {
+        if (tr.children.length === 1) return;
+        tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    function isPdfUrl(url) { return /\.pdf(\?|#|$)/i.test(url || ''); }
+
+    function openReceiptModalFromBtn(btn) {
+      const receiptUrl = btn.dataset.receipt || '';
+      const beforeUrl = btn.dataset.before || '';
+      const afterUrl = btn.dataset.after || '';
+      const locationTag = btn.dataset.location || '';
+      const title = btn.dataset.title || 'Bill / Proof';
+
+      const modal = document.getElementById('receiptModal');
+      const modalTitle = document.getElementById('receiptModalTitle');
+      const modalBody = document.getElementById('receiptModalBody');
+      const newTabLink = document.getElementById('receiptModalNewTab');
+
+      modalTitle.textContent = title;
+      modalBody.innerHTML = '';
+
+      if (locationTag) {
+        const loc = document.createElement('p');
+        loc.style.cssText = 'font-size:0.82rem;color:#616e7c;margin-bottom:0.5rem;';
+        loc.textContent = `Location: ${locationTag}`;
+        modalBody.appendChild(loc);
+      }
+
+      if (receiptUrl) {
+        if (isPdfUrl(receiptUrl)) {
+          const iframe = document.createElement('iframe');
+          iframe.src = receiptUrl;
+          iframe.title = title;
+          modalBody.appendChild(iframe);
+        } else {
+          const img = document.createElement('img');
+          img.src = receiptUrl;
+          img.alt = title;
+          modalBody.appendChild(img);
+        }
+      }
+
+      if (beforeUrl || afterUrl) {
+        const grid = document.createElement('div');
+        grid.className = 'compare-grid';
+        for (const [label, url] of [['Before', beforeUrl], ['After', afterUrl]]) {
+          if (!url) continue;
+          const fig = document.createElement('figure');
+          const cap = document.createElement('figcaption');
+          cap.textContent = label;
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = `${title} - ${label}`;
+          fig.append(cap, img);
+          grid.appendChild(fig);
+        }
+        modalBody.appendChild(grid);
+      }
+
+      const primaryUrl = receiptUrl || afterUrl || beforeUrl;
+      newTabLink.href = primaryUrl || '#';
+      newTabLink.style.display = primaryUrl ? 'inline-flex' : 'none';
+      modal.classList.add('open');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receiptModal').classList.remove('open');
+      document.getElementById('receiptModalBody').innerHTML = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeReceiptModal();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ village_name }} — Printable Notice Sheet ({{ period_label }})</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
+    body { padding: 18px; background: #fff; font-size: 12px; }
+    .no-print { margin-bottom: 14px; display: flex; gap: 10px; }
+    .btn { padding: 8px 14px; border: 1px solid #000; background: #fff; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 12px; }
+    .btn.primary { background: #000; color: #fff; }
+    .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 12px; }
+    .header h1 { font-size: 20px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .header p { font-size: 12px; margin-top: 4px; }
+    .summary { display: flex; justify-content: space-between; border: 1.5px solid #000; padding: 10px; margin-bottom: 14px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    th, td { border: 1px solid #000; padding: 6px; text-align: left; vertical-align: top; }
+    th { background: #e9e9e9; font-size: 11px; text-transform: uppercase; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    .signatures { display: flex; justify-content: space-between; margin-top: 42px; padding-top: 10px; }
+    .sig-box { text-align: center; width: 28%; border-top: 1px solid #000; padding-top: 6px; font-weight: 700; font-size: 11px; }
+    @page { size: A4; margin: 12mm; }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn primary" onclick="window.print()">Print A4 Notice Sheet</button>
+    <a class="btn" href="/">← Back to Public Ledger</a>
+  </div>
+
+  <div class="header">
+    <h1>{{ village_name }} Gram Sabha — Village Fund Notice</h1>
+    <p>Period: <strong>{{ period_label }}</strong> &nbsp;|&nbsp; Printed on: {{ generated_at }}</p>
+  </div>
+
+  <div class="summary">
+    <span>Income: Rs. {{ "%.2f"|format(summary.total_income) }}</span>
+    <span>Profit: Rs. {{ "%.2f"|format(summary.total_profit) }}</span>
+    <span>Expenses: Rs. {{ "%.2f"|format(summary.total_expense) }}</span>
+    <span>Balance: Rs. {{ "%.2f"|format(summary.balance) }}</span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:42px;">ID</th>
+        <th style="width:76px;">Date</th>
+        <th style="width:66px;">Type</th>
+        <th style="width:82px;">Category</th>
+        <th>Title / Purpose</th>
+        <th style="width:96px;">Handled By</th>
+        <th class="num" style="width:88px;">Amount (Rs.)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for tx in transactions %}
+        <tr>
+          <td>#{{ tx.id }}</td>
+          <td>{{ tx.created_at[:10] }}</td>
+          <td>{{ tx.tx_type }}</td>
+          <td>{{ tx.category }}</td>
+          <td>{{ tx.title }}{% if tx.description %} — {{ tx.description }}{% endif %}</td>
+          <td>{{ tx.person_name }}</td>
+          <td class="num">{% if tx.tx_type == 'EXPENSE' %}-{% else %}+{% endif %}{{ "%.2f"|format(tx.amount) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" style="text-align:center;">No approved transactions for this period.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="signatures">
+    <div class="sig-box">Village Clerk / Secretary</div>
+    <div class="sig-box">Sarpanch Signature</div>
+    <div class="sig-box">Gram Sabha Witness</div>
+  </div>
+</body>
+</html>
